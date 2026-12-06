@@ -1,0 +1,41 @@
+services:
+  frontend:
+    build: ./frontend
+    ports:
+      - "8085:80"
+    depends_on:
+      - backend
+    networks: [campus]
+    restart: unless-stopped
+  backend:
+    build: ./backend
+    environment:
+      DB_HOST: db
+      DB_USER: campus
+      DB_PASSWORD: ${DB_PASSWORD}
+      DB_NAME: campushub
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [campus]
+    restart: unless-stopped
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: campushub
+      MYSQL_USER: campus
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD"]
+      interval: 5s
+      retries: 30
+    networks: [campus]
+    restart: unless-stopped
+volumes:
+  db_data:
+networks:
+  campus:
