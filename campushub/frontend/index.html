@@ -1,51 +1,247 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>CampusHub</title>
-  <style>
-    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6fb; color: #1d2433; }
-    header { background: #2745a6; color: white; padding: 24px; text-align: center; }
-    main { max-width: 760px; margin: auto; padding: 16px; }
-    .card { background: white; border-radius: 10px; padding: 12px 16px; margin: 10px 0; box-shadow: 0 1px 4px #0002; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CampusHub</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, sans-serif; margin: 0; background: #eef1f8; color: #172033; }
+  header { background: linear-gradient(120deg, #1e2f7a, #5b4bd6); color: white; padding: 36px 20px 64px; text-align: center; }
+  header h1 { margin: 0; font-size: 2.4rem; }
+  nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; width: fit-content; max-width: calc(100% - 24px); margin: -28px auto 0; padding: 8px; background: white; border-radius: 16px; box-shadow: 0 8px 24px #1e2f7a33; }
+  main { max-width: 960px; margin: auto; padding: 16px; }
+  button { background: #4338ca; color: white; border: 0; border-radius: 10px; padding: 10px 16px; font: inherit; font-weight: 600; cursor: pointer; margin: 4px 4px 0 0; }
+  button:hover { filter: brightness(1.12); }
+  nav button { background: transparent; color: #4338ca; margin: 0; }
+  nav button.actif { background: #4338ca; color: white; }
+  button.danger { background: #fde8e7; color: #b3261e; }
+  input, textarea, select { width: 100%; padding: 11px; margin: 5px 0; border: 1px solid #cbd2e4; border-radius: 10px; font: inherit; background: white; }
+  .card, form { background: white; border-radius: 16px; padding: 16px 20px; margin: 10px 0; box-shadow: 0 3px 12px #1e2f7a14; overflow-wrap: anywhere; }
+  .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+  .grille .card { margin: 0; border-top: 4px solid #5b4bd6; }
+  .card h3 { margin-top: 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+  .stats .card { text-align: center; }
+  .stats strong { display: block; font-size: 2.6rem; color: #4338ca; }
+  #message { min-height: 1.4em; font-weight: 600; text-align: center; color: #4338ca; }
+  [hidden] { display: none !important; }
+</style>
 </head>
 <body>
-  <header>
-    <h1>CampusHub</h1>
-    <p>Les annonces et les événements de votre établissement</p>
-  </header>
-  <main>
-    <h2>Annonces</h2>
-    <div id="annonces">Chargement...</div>
-    <h2>Événements</h2>
-    <div id="evenements">Chargement...</div>
-  </main>
-  <script>
-    async function charger(nom) {
-      const zone = document.getElementById(nom);
-      try {
-        const reponse = await fetch(`/api/${nom}`);
-        if (!reponse.ok) throw new Error();
-        const lignes = await reponse.json();
-        zone.replaceChildren();
-        for (const ligne of lignes) {
-          const carte = document.createElement("div");
-          carte.className = "card";
-          const titre = document.createElement("h3");
-          titre.textContent = ligne.titre;
-          const texte = document.createElement("p");
-          texte.textContent = ligne.description;
-          carte.append(titre, texte);
-          zone.append(carte);
-        }
-      } catch {
-        zone.textContent = "Impossible de charger les données.";
+<header><h1>CampusHub</h1><p>La vie de votre établissement au même endroit</p></header>
+<nav>
+  <button data-page="accueil">Accueil</button>
+  <button data-page="annonces">Annonces</button>
+  <button data-page="evenements">Événements</button>
+  <button data-page="demandes">Mes demandes</button>
+  <button data-page="admin">Administration</button>
+</nav>
+<main>
+  <p id="message" role="status"></p>
+
+  <section id="accueil">
+    <h2>Tableau de bord</h2>
+    <div class="stats">
+      <div class="card"><strong id="nb-annonces">0</strong>annonces</div>
+      <div class="card"><strong id="nb-evenements">0</strong>événements</div>
+    </div>
+    <h2>Dernière annonce</h2><div id="derniere" class="card"></div>
+  </section>
+  <section id="annonces" hidden><h2>Annonces</h2><input type="search" data-zone="liste-annonces" placeholder="Rechercher une annonce"><div id="liste-annonces" class="grille"></div></section>
+  <section id="evenements" hidden><h2>Événements</h2><input type="search" data-zone="liste-evenements" placeholder="Rechercher un événement"><div id="liste-evenements" class="grille"></div></section>
+
+  <section id="demandes" hidden>
+    <h2>Nouvelle demande</h2>
+    <form id="form-demande">
+      <input name="nom" placeholder="Votre nom" maxlength="80" required>
+      <select name="type">
+        <option>Attestation de présence</option>
+        <option>Relevé de notes</option>
+        <option>Autre demande</option>
+      </select>
+      <textarea name="message" placeholder="Votre message" maxlength="255" required></textarea>
+      <button>Envoyer</button>
+    </form>
+    <h2>Suivre une demande</h2>
+    <form id="form-suivi">
+      <input name="code" placeholder="Code de suivi" maxlength="10" required>
+      <button>Vérifier</button>
+      <p id="resultat-suivi"></p>
+    </form>
+  </section>
+
+  <section id="admin" hidden>
+    <h2>Administration</h2>
+    <form id="form-connexion">
+      <input type="password" name="motdepasse" placeholder="Mot de passe administrateur" required>
+      <button>Se connecter</button>
+    </form>
+    <div id="espace-admin" hidden>
+      <button id="deconnexion">Se déconnecter</button>
+      <form id="form-publication">
+        <h3>Publier</h3>
+        <select name="table"><option value="annonces">Annonce</option><option value="evenements">Événement</option></select>
+        <input name="titre" placeholder="Titre" maxlength="100" required>
+        <textarea name="description" placeholder="Description (avec la date pour un événement)" maxlength="255" required></textarea>
+        <button>Publier</button>
+      </form>
+      <h3>Demandes reçues</h3>
+      <div id="liste-demandes"></div>
+    </div>
+  </section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let motDePasse = "";
+
+  function creer(balise, contenu, classe) {
+    const e = document.createElement(balise);
+    e.textContent = contenu || "";
+    if (classe) e.className = classe;
+    return e;
+  }
+  function dire(texte) { $("message").textContent = texte; }
+
+  async function api(url, methode = "GET", corps) {
+    const reponse = await fetch(`/api/${url}`, {
+      method: methode,
+      headers: { "Content-Type": "application/json", "x-admin-password": encodeURIComponent(motDePasse) },
+      body: corps ? JSON.stringify(corps) : undefined,
+    });
+    const donnees = await reponse.json().catch(() => ({}));
+    if (!reponse.ok) throw new Error(donnees.erreur || "Serveur indisponible");
+    return donnees;
+  }
+
+  // Exécute une action et affiche l'erreur éventuelle
+  async function essayer(action) {
+    dire("");
+    try { await action(); } catch (e) { dire(e.message); }
+  }
+
+  async function afficher(table) {
+    const lignes = await api(table);
+    const zone = $(`liste-${table}`);
+    zone.replaceChildren();
+    if (!lignes.length) zone.append(creer("p", "Rien à afficher pour le moment."));
+    for (const l of lignes) {
+      const carte = creer("div", "", "card");
+      carte.append(creer("h3", l.titre), creer("p", l.description));
+      if (motDePasse) {
+        const b = creer("button", "Supprimer", "danger");
+        b.onclick = () => confirm("Supprimer cet élément ?") && essayer(async () => {
+          await api(`${table}/${l.id}`, "DELETE");
+          await afficher(table);
+        });
+        const m = creer("button", "Modifier");
+        m.onclick = () => modifier(table, l, carte);
+        carte.append(m, b);
       }
+      zone.append(carte);
     }
-    charger("annonces");
-    charger("evenements");
-  </script>
+  }
+
+  // Remplace la carte par un formulaire prérempli
+  function modifier(table, ligne, carte) {
+    const titre = document.createElement("input");
+    titre.value = ligne.titre;
+    titre.maxLength = 100;
+    const description = document.createElement("textarea");
+    description.value = ligne.description;
+    description.maxLength = 255;
+    const enregistrer = creer("button", "Enregistrer");
+    enregistrer.onclick = () => essayer(async () => {
+      await api(`${table}/${ligne.id}`, "PUT", { titre: titre.value, description: description.value });
+      await afficher(table);
+      dire("Modification enregistrée.");
+    });
+    const annuler = creer("button", "Annuler", "danger");
+    annuler.onclick = () => essayer(() => afficher(table));
+    carte.replaceChildren(titre, description, enregistrer, annuler);
+  }
+
+  async function tableauDeBord() {
+    const [annonces, evenements] = await Promise.all([api("annonces"), api("evenements")]);
+    $("nb-annonces").textContent = annonces.length;
+    $("nb-evenements").textContent = evenements.length;
+    const a = annonces[0];
+    $("derniere").replaceChildren(creer("h3", a ? a.titre : "Aucune annonce"), creer("p", a?.description));
+  }
+
+  for (const champ of document.querySelectorAll("[data-zone]")) {
+    champ.oninput = () => {
+      for (const carte of $(champ.dataset.zone).children) {
+        carte.hidden = !carte.textContent.toLowerCase().includes(champ.value.toLowerCase());
+      }
+    };
+  }
+
+  async function afficherDemandes() {
+    const lignes = await api("demandes");
+    const zone = $("liste-demandes");
+    zone.replaceChildren();
+    if (!lignes.length) zone.append(creer("p", "Aucune demande."));
+    for (const d of lignes) {
+      const carte = creer("div", "", "card");
+      const choix = document.createElement("select");
+      for (const s of ["En attente", "Acceptée", "Refusée"]) choix.append(creer("option", s));
+      choix.value = d.statut;
+      choix.onchange = () => essayer(async () => {
+        await api(`demandes/${d.id}`, "PUT", { statut: choix.value });
+        dire("Statut mis à jour.");
+      });
+      carte.append(creer("h3", `${d.type} : ${d.nom}`), creer("p", d.message), choix);
+      zone.append(carte);
+    }
+  }
+
+  function ouvrir(page) {
+    for (const s of document.querySelectorAll("section")) s.hidden = s.id !== page;
+    for (const b of document.querySelectorAll("nav button")) b.classList.toggle("actif", b.dataset.page === page);
+    for (const champ of document.querySelectorAll("[data-zone]")) champ.value = "";
+    essayer(async () => {
+      if (page === "accueil") await tableauDeBord();
+      if (page === "annonces" || page === "evenements") await afficher(page);
+      if (page === "admin" && motDePasse) await afficherDemandes();
+    });
+  }
+  for (const b of document.querySelectorAll("nav button")) b.onclick = () => ouvrir(b.dataset.page);
+
+  function soumettre(id, action) {
+    $(id).onsubmit = (ev) => {
+      ev.preventDefault();
+      const form = ev.target;
+      essayer(() => action(Object.fromEntries(new FormData(form)), form));
+    };
+  }
+
+  soumettre("form-demande", async (champs, form) => {
+    const { code } = await api("demandes", "POST", champs);
+    form.reset();
+    dire(`Demande envoyée. Notez votre code de suivi : ${code}`);
+  });
+  soumettre("form-suivi", async ({ code }) => {
+    $("resultat-suivi").textContent = "";
+    const d = await api(`suivi/${encodeURIComponent(code.trim())}`);
+    $("resultat-suivi").textContent = `${d.type} : ${d.statut}`;
+  });
+  soumettre("form-connexion", async (champs, form) => {
+    motDePasse = champs.motdepasse;
+    try { await api("connexion", "POST"); } catch (e) { motDePasse = ""; throw e; }
+    form.reset();
+    form.hidden = true;
+    $("espace-admin").hidden = false;
+    await afficherDemandes();
+  });
+  soumettre("form-publication", async ({ table, titre, description }, form) => {
+    await api(table, "POST", { titre, description });
+    form.reset();
+    dire("Publication ajoutée.");
+  });
+  $("deconnexion").onclick = () => location.reload();
+
+  ouvrir("accueil");
+</script>
 </body>
 </html>
